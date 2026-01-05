@@ -46,8 +46,15 @@ public class CatalogViewModelService : ICatalogViewModelService
             new CatalogFilterPaginatedSpecification(itemsPage * pageIndex, itemsPage, brandId, typeId);
 
         // the implementation below using ForEach and Count. We need a List.
-        var itemsOnPage = await _itemRepository.ListAsync(filterPaginatedSpecification);
-        var totalItems = await _itemRepository.CountAsync(filterSpecification);
+        var itemsOnPageTask = _itemRepository.ListAsync(filterPaginatedSpecification);
+        var totalItemsTask = _itemRepository.CountAsync(filterSpecification);
+        var brandsTask = GetBrands();
+        var typesTask = GetTypes();
+
+        await Task.WhenAll(itemsOnPageTask, totalItemsTask, brandsTask, typesTask);
+
+        var itemsOnPage = await itemsOnPageTask;
+        var totalItems = await totalItemsTask;
 
         var vm = new CatalogIndexViewModel()
         {
@@ -58,8 +65,10 @@ public class CatalogViewModelService : ICatalogViewModelService
                 PictureUri = _uriComposer.ComposePicUri(i.PictureUri),
                 Price = i.Price
             }).ToList(),
-            Brands = (await GetBrands()).ToList(),
-            Types = (await GetTypes()).ToList(),
+            // Brands = (await GetBrands()).ToList(),
+            // Types = (await GetTypes()).ToList(),
+            Brands = (await brandsTask).ToList(),
+            Types = (await typesTask).ToList(),
             BrandFilterApplied = brandId ?? 0,
             TypesFilterApplied = typeId ?? 0,
             PaginationInfo = new PaginationInfoViewModel()
